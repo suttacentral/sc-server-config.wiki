@@ -91,50 +91,94 @@ make setup-db-auth
 
 Then, manually import the databases.
 
-## 6. Setup Apache
+## 6. Setup Nginx
 
-Create `/etc/apache2/sites-available/sc-staging`:
-
-```apache
-<VirtualHost *:80>
-
-  ServerName staging.suttacentral.net
-  CustomLog ${APACHE_LOG_DIR}/sc-staging-access.log combined
-  ErrorLog ${APACHE_LOG_DIR}/sc-staging-error.log
-
-  DocumentRoot /home/sc-staging/suttacentral/static
-  <Directory /home/sc-staging/suttacentral/static>
-    Order Deny,Allow
-    Allow from all
-    AllowOverride None
-  </Directory>
-
-  # Prevent robots on the staging site.
-  Alias /robots.txt /home/sc-staging/suttacentral/static/norobots.txt
-
-  Include /home/sc-staging/suttacentral/apache/common.conf
-
-  ProxyPassMatch ^/(css/|fonts/|img/|js/|404.html|apple-touch-icon.*\.png|favicon\.ico$|humans\.txt$|maintenance\.html|robots\.txt$) !
-
-  <Proxy *>
-    Order Deny,Allow
-    Allow from all
-  </Proxy>
-
-  ProxyPass / http://localhost:8087/ max=1 retry=0
-  ProxyPassReverse / http://localhost:8087/
-  ProxyPreserveHost On
-
-</VirtualHost>
+If Apache serves content on port 80, disable the relevant configuration. Or remove Apache (it is not used).
+If Nginx is not installed, install it:
+```sh
+sudo apt-get install nginx
 ```
 
-Currently `sc-production` is for PHP, but in the future, we'll do the same for `sc-production` with the port set to `8086`, and removing the norobots Alias section.
+Create `/etc/nginx/sites-available/sc-production`:
 
-Enable the necessary modules and restart `apache`:
+```nginx
+server {
+  listen 80;
+  server_name www.suttacentral.(com|net);
+  return 301 http://suttacentral.net$request_uri;
+}
 
+server {
+  listen 80;
+  server_name suttacentral.net;
+  access_log /var/log/nginx/sc-production-access.log;
+  error_log /var/log/nginx/sc-production-error.log error;
+  client_max_body_size 10M;
+  
+  location /(google72279c04d64c1bfa.html|BingSiteAuth.xml) {
+    alias /home/sc-production/webmaster/$1;
+  }
+
+  location /fonts/nonfree/ {
+    valid_referers none blocked suttacentral.net *.suttacentral.net;
+    if ($invalid_referer) {
+      return 403;
+    }
+  }
+  
+  # serve static files
+  location ~ ^/(css/|files/|fonts/|img/|js/|404.html|apple-touch-icon.*\.png|favicon\.ico$|humans\.txt$|maintenance\.html|robots\.txt$) {
+    root /home/sc-production/suttacentral/static;
+    expires max;
+  }
+
+  location / {
+    proxy_set_header Host $host;
+    proxy_pass http://localhost:8086;
+  }
+}
+```
+
+Create `/etc/nginx/sites-available/sc-staging`:
+
+```nginx
+server {
+  listen 80;
+  server_name staging.suttacentral.net;
+  access_log /var/log/nginx/sc-staging-access.log;
+  error_log /var/log/nginx/sc-staging-error.log error;
+
+  root /home/sc-staging/suttacentral/static;
+  
+  # Prevent robots on the staging site.
+  location = /robots.txt {
+    alias /home/sc-staging/suttacentral/static/norobots.txt;
+  }
+
+  # Prevent hotlinking to nonfree fonts
+  location /fonts/nonfree/ {
+    valid_referers none blocked staging.suttacentral.net *.staging.suttacentral.net;
+    if ($invalid_referer) {
+      return 403;
+    }
+  }
+
+  # serve static files
+  location ~ ^/(css/|files/|fonts/|img/|js/|404.html|apple-touch-icon.*\.png|favicon\.ico$|humans\.txt$|maintenance\.html|robots\.txt$) {
+    root /home/sc-staging/suttacentral/static;
+    expires max;
+  }
+
+  location / {
+    proxy_set_header Host $host;
+    proxy_pass http://localhost:8087;
+  }
+}
+```
+
+Create symlinks for the above in sites-enabled and tell nginx to reload the configuration:
 ```sh
-a2enmod deflate expires headers mime proxy proxy_http setenvif
-service apache2 restart
+sudo nginx -s reload
 ```
 
 ## 7. Setup Supervisor
