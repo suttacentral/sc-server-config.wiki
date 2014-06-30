@@ -99,6 +99,25 @@ If Nginx is not installed, install it:
 sudo apt-get install nginx
 ```
 
+Edit `/etc/nginx/nginx.conf` and update the Gzip Settings section to permit pre-compressed static (gzip_static) and also to compress fonts.
+
+```nginx
+	##
+	# Gzip Settings
+	##
+
+	gzip on;
+        gzip_static on;
+	gzip_disable "msie6";
+
+	gzip_vary on;
+	gzip_proxied any;
+	gzip_comp_level 6;
+	gzip_buffers 16 8k;
+	gzip_http_version 1.1;
+	gzip_types text/plain text/css application/json application/x-javascript text/xml application/xml application/xml+rss text/javascript image/svg+xml application/x-font-ttf font/opentype;
+```
+
 Create `/etc/nginx/sites-available/sc-production`:
 
 ```nginx
