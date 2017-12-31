@@ -8,7 +8,7 @@ Install packages and dependencies:
 
 ```sh
 apt-get install -y python-software-properties
-add-apt-repository -y ppa:fkrull/deadsnakes
+add-apt-repository -y ppa:deadsnakes
 apt-get update
 apt-get install -y build-essential python python-setuptools \
   python-dev python3.3 python3.3-dev \
